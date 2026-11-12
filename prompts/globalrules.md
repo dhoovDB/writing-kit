@@ -179,8 +179,12 @@ Two standing gates wired to the claude-skills library:
   `references/`. A diff to those files that changes no instruction, fact,
   number or path (a typo, formatting) skips the gate, and the commit
   message says so. It runs before an owner review stop in the repo's plan,
-  if the work has one; otherwise before `git push`. One pass over the work,
-  not per commit. A second BLOCK goes to the owner to decide.
+  if the work has one; otherwise before the pull request is opened, or
+  before merge if one is already open; with no pull request, before
+  `git push` to the default branch. One pass over the work, not per commit.
+  Covered content that changes after any verdict gets a narrow re-run on
+  that diff before it reaches the default branch, unless the owner waives
+  it. A second BLOCK goes to the owner to decide.
   /codereview still has its own per-commit trigger; the two gates do not
   substitute for each other.
 

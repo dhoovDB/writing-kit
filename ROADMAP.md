@@ -17,10 +17,10 @@ Update before every commit.
 norms are in `CLAUDE.md` and `prompts/globalrules.md`. Read those before picking
 a task — this file lists *what*, not *how*.
 
-## Current status (2026-11-02)
+## Current status (2026-11-11)
 
 - **Phase:** Now (P1). Review gates shipped 2026-07-04 and wait on each gate firing once on real work. The README standard (`README-TEMPLATE.md`) was adopted 2026-11-02.
-- **Next:** Watch the fresh-agent `/adversarialreview` on its first real use (decision log, 2026-11-01); its final wording has had no fresh review.
+- **Next:** Watch the narrow re-run in `/adversarialreview` on its first real use (decision log, 2026-11-11).
 - **Open decisions:** LICENSE files across the portfolio; whether the `context.md` reference in `feature-engineering-context.md` means `VOICE.md`; promote or retire `prompts/strategy-review.md`.
 - **Blockers:** none.
 
@@ -360,6 +360,40 @@ in sessions opened in that folder. Keeping it in `prompts/` gives it version
 history and makes it available from any session. The prompt only drives
 `scripts/adhoc-stay.ts`; the logic stays in that repo.
 
+### 2026-11-11 — `/adversarialreview`: narrow re-run, and the PR as the trigger
+
+The gate's first real use was a markdown-only branch in a private repo: one
+full review and one re-review, about 430,000 tokens, both BLOCK. Every catch
+that mattered came from running something. The cost came from two rules: the
+re-review read the whole branch again, and each persona had to find something,
+which produced 16 findings of which 10 were deferred. The final fixes then
+merged with no review, because the prompt both required a review of changed
+content and let the owner proceed after a second BLOCK.
+
+Four changes:
+- **A re-run is narrow.** It covers only the diff since the reviewed content,
+  runs every fact the diff changes, has no per-persona minimum, and may return
+  CLEAN with no findings. It gets the whole previous report, so the author
+  cannot choose which findings are checked, and a hunk that answers no finding
+  is reviewed in full. This makes the last check cheap enough not to skip.
+- **Any change after any verdict gets a re-run** before it reaches the default
+  branch, unless the owner waives it. After a second BLOCK the owner chooses:
+  proceed, fix with one more re-run, or fix and waive it.
+- **The trigger is the pull request** (before it opens, or before merge if it
+  is already open), or a push to the default branch when there is none.
+  "Before `git push`" could not apply to cloud sessions, which push to a work
+  branch to save their work.
+- **Every report is kept:** in full in the pull request, or, with none, as one
+  line per finding in the commit message. Only the owner defers a finding.
+
+An audit of that session (2026-11-11) is the source. The first review of this
+change returned BLOCK: the PR trigger let later pushes through, changes after
+a CONCERNS or CLEAN verdict had no rule, and the re-run trusted the author for
+its label and its list of findings. The first three bullets carry the fixes.
+The re-run returned CONCERNS; its wording fixes (the default after a third
+BLOCK, saving uncommitted state before a first run, what "covered content"
+means) went in without another re-run, by the owner's waiver.
+
 ### 2026-11-01 — `/adversarialreview` runs in a fresh agent, with hard cases
 
 An independent reader kept finding wrong fixes in a private repo's reference
@@ -430,4 +464,4 @@ prose alone), and listing patch versions (they go stale on every dependency bump
 
 ---
 
-*Last updated: 2026-11-02 (`/adversarialreview` fresh agent and hard cases; README template; audit follow-ups)*
+*Last updated: 2026-11-11 (`/adversarialreview` narrow re-run and PR trigger)*

@@ -1,7 +1,7 @@
 # Adversarial Review
 
 This prompt operationalizes the Discernment layer of the 4D framework on
-code instead of prose. It is the push-side review gate. It does not replace
+code instead of prose. It is the review gate /globalrules calls "push side". It does not replace
 /codereview, which has its own per-commit trigger.
 
 If this session wrote the work or watched it being written, you are the
@@ -22,9 +22,20 @@ you are the **reviewer**: go to "Reviewer".
   number or path (a typo, formatting) skips the gate, and the commit message
   says so.
 
-**When:** before an owner review stop in the repo's plan, if the work has one;
-otherwise before `git push`. Do not run it again at push unless the target's
-content changed after the review.
+**When:** the work must be reviewed before it reaches the default branch. The
+first run happens before an owner review stop in the repo's plan, if the work
+has one; otherwise before the pull request is opened, or before it is merged
+if someone has already opened it (a draft counts as open); with no pull
+request, before `git push` to the default branch. A push to a work branch does
+not trigger it.
+
+**Changes after a review.** Covered content that changes after any verdict
+(BLOCK, CONCERNS or CLEAN) and before it reaches the default branch gets a
+re-run on that diff (Author step 3): fixes, later commits on the same branch,
+edits after an owner stop. Covered content here means code, and the files the
+second bullet names; a later edit to `ROADMAP.md` or `CLAUDE.md` alone does
+not count. The skip rule above applies to that diff too. The owner may waive a
+re-run, and the commit message then says so.
 
 ---
 
@@ -39,6 +50,9 @@ content changed after the review.
   untracked files (`git status --short`).
 - If the target is empty or the command errors, stop and say so. Neither is a
   pass.
+- If the target includes uncommitted or untracked files, save `git diff HEAD`
+  and a copy of each untracked file to a temporary directory before the
+  review, so a later re-run can be given the diff since that state.
 
 ### 2. Spawn one fresh agent
 
@@ -50,7 +64,8 @@ Use a new agent, never a fork: a fork inherits the conversation. Give it:
 
 Do not give it the session's history or your account of what was tested.
 
-If agents are unavailable, hold the push or the stop and ask the owner to open
+If agents are unavailable, hold the pull request, the push to the default
+branch or the stop, and ask the owner to open
 a separate session with no history of this work, giving it the same three
 things. That session is the reviewer and does not spawn another.
 
@@ -58,12 +73,24 @@ things. That session is the reviewer and does not spawn another.
 
 Pass the report on unedited.
 
-- **BLOCK:** do not push or ask for approval. Fix the findings and run this
-  prompt once more. A second BLOCK goes to the owner with the findings and the
-  fixes made, and the owner decides whether to proceed or run it again.
+- **BLOCK:** do not open or merge the pull request, push to the default
+  branch or ask for approval. Fix the findings, then run a re-run (below). A
+  second BLOCK goes to the owner with the findings and the fixes made. The
+  owner chooses one: proceed as it is, or have the findings fixed with one
+  more re-run, or have them fixed and waive that re-run. A BLOCK on that last
+  re-run goes back to the owner with the same three choices.
 - **CONCERNS:** surface the findings; the owner decides whether to proceed.
-- **CLEAN:** the push or stop may proceed, subject to the normal
+- **CLEAN:** the pull request, push or stop may proceed, subject to the normal
   commit-discipline gates in /globalrules.
+
+**A re-run** is a new agent, given: the repo path; the diff since the reviewed
+content as its target; the whole previous report, unedited, as its spec; this
+prompt; and the words "this is a re-run". Only the owner defers a finding. A
+finding the author did not fix is listed for the owner with the report.
+
+**Keep every report.** Put each one, unedited, in the pull request
+description or a comment on it. With no pull request, the commit message
+carries each run's verdict and one line per finding.
 
 ---
 
@@ -119,12 +146,35 @@ in its CLAUDE.md if it has one. Otherwise:
 
 Report each result as run or as read, and do not present a read as a test.
 
+### 5. On a re-run
+
+A run is a re-run only if you were given a previous report of this prompt
+along with the diff. Without one, it is a first run whatever it is called: do
+steps 3 and 4 in full and say so in the report. On a re-run, steps 3 and 4
+narrow:
+
+- Review the diff only. Read other text only to check a rule the diff changes
+  against every other place that states it.
+- Run every fact, number or API behaviour the diff changes. One you could
+  have run and did not, or had no environment to run, is reported as
+  unverified and is a WARNING. A changed instruction cannot be run: follow it
+  literally on one case it should fire on and one it should not, and report
+  that as read.
+- For every finding in the previous report, say fixed, not fixed, or fixed
+  with a new problem. A CRITICAL that is not fixed is still CRITICAL.
+- A hunk that answers no finding and changes an instruction, fact, number or
+  path gets steps 3 and 4 in full, for that hunk.
+- No persona has to find anything, and CLEAN with no findings is a valid
+  result. BLOCK if a fix is wrong or contradicts another statement of the same
+  rule, if a CRITICAL is not fixed, or if a new hunk earns a CRITICAL.
+
 ---
 
 ## What NOT to do
 
-- Do not soften the personas. A persona that "found nothing" is the failure
-  mode this gate exists to catch — keep looking until each has a real finding.
+- Do not soften the personas on a first run. There, a persona that "found
+  nothing" is the failure mode this gate exists to catch — keep looking until
+  each has a real finding.
 - Do not substitute this for /codereview. Each has its own trigger: /codereview
   per commit (markdown-only commits exempt), this one as above.
 - Do not fix findings inline during the review. Verdict first, then fixes as
